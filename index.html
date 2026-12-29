@@ -2,341 +2,462 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Telegram Bot Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telegram Auto Sender Bot</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#101927;color:white;font:15px Arial}
-main{max-width:650px;margin:auto;padding:16px}
-h1{color:#39baff;font-size:24px}
-section{background:#1c293b;padding:18px;border-radius:16px;margin:14px 0}
-input,textarea,select,button{
-width:100%;padding:13px;margin:6px 0;border-radius:10px;
-border:1px solid #34465d;background:#101c2c;color:white;font-size:15px}
-button{background:#168fe5;border:0;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.45}
-.stop{background:#bd3547}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:#101c2c;text-align:center;padding:12px 4px;border-radius:10px}
-.stat b{display:block;font-size:24px;margin-top:6px}
-.bar{height:18px;background:#101c2c;border-radius:20px;overflow:hidden}
-#fill{height:100%;width:0%;background:#20c997;transition:width .2s}
-#log{height:180px;overflow:auto;white-space:pre-wrap;font:12px monospace;
-background:#101c2c;padding:12px;border-radius:10px}
+  :root{
+    --bg:#0b0f14; --card:#111820; --line:#1e2a36; --txt:#e6edf3;
+    --muted:#8b9bb0; --accent:#2ea6ff; --ok:#2ecc71; --warn:#f1c40f; --err:#e74c3c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  .wrap{max-width:820px;margin:0 auto;padding:18px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+  input,textarea,select{width:100%;background:#0a1017;border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{min-height:80px;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:160px}
+  button{background:var(--accent);color:#04121f;border:0;border-radius:10px;padding:11px 16px;
+    font-weight:700;cursor:pointer;font-size:14px}
+  button.ghost{background:#1b2836;color:var(--txt)}
+  button.danger{background:var(--err);color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.err{background:var(--err)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .stat{background:#0a1017;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:20px;color:var(--accent)}
+  .stat span{font-size:11px;color:var(--muted)}
+  .log{background:#080d13;border:1px solid var(--line);border-radius:10px;padding:10px;
+    height:200px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6}
+  .log div{border-bottom:1px solid #121b25;padding:2px 0}
+  .log .ok{color:var(--ok)} .log .err{color:var(--err)} .log .info{color:var(--accent)}
+  .log .warn{color:var(--warn)}
+  .progress{height:8px;background:#0a1017;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-top:10px}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:.3s}
+  code{background:#0a1017;padding:2px 6px;border-radius:6px;color:var(--warn);font-size:12px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .badge{display:inline-block;background:#0a1017;border:1px solid var(--line);border-radius:999px;
+    padding:3px 10px;font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
-<main>
-<h1>✈ Telegram Auto Sender</h1>
+<div class="wrap">
+  <h1>🤖 Telegram Auto Sender Bot</h1>
+  <div class="sub">Bot berjalan di browser — kirim pesan otomatis ke user/group. <span class="badge" id="envBadge">GitHub Pages</span></div>
 
-<section>
-<h3>Konfigurasi bot</h3>
-<input id="token" type="password" placeholder="Token BotFather baru">
-<input id="admin" placeholder="ID Telegram admin">
-<button id="connect">Hubungkan bot</button>
-<p id="status">● Belum terhubung</p>
-</section>
+  <!-- TOKEN -->
+  <div class="card">
+    <div class="status"><span class="dot" id="dotBot"></span><span id="botStatus">Bot belum aktif</span></div>
+    <label>Bot Token (dari @BotFather)</label>
+    <input id="token" type="password" placeholder="123456:ABC-DEF...">
+    <div class="row" style="margin-top:12px">
+      <button id="btnStart">▶ Aktifkan Bot</button>
+      <button id="btnStop" class="danger" disabled>■ Matikan Bot</button>
+    </div>
+    <div class="hint">Token disimpan di localStorage browser ini saja. Jangan bagikan token ke orang lain.</div>
+  </div>
 
-<section>
-<h3>Penerima</h3>
-<div class="stats">
-<div class="stat">Pengguna<b id="users">0</b></div>
-<div class="stat">Grup<b id="groups">0</b></div>
-<div class="stat">Total<b id="total">0</b></div>
+  <!-- PAIRING -->
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:6px">🔗 Pairing Perangkat</div>
+    <div class="hint" style="margin:0 0 10px">
+      Kirim <code>/start</code> ke bot → dapat menu.<br>
+      Kirim <code>/pair +62xxxx</code> → bot kirim kode verifikasi ke chat.<br>
+      Masukkan kode lewat <code>/verify KODE</code> di bot, atau lewat form di bawah.
+    </div>
+    <label>Kode Verifikasi (dari bot)</label>
+    <div class="row">
+      <input id="pairCode" placeholder="Contoh: 483920">
+      <button id="btnVerify" class="ghost">Verifikasi</button>
+    </div>
+    <label>Daftar Chat Tujuan (pisahkan koma, id atau @username)</label>
+    <input id="targets" placeholder="-1001234567890, @namagroup, 628123456789">
+    <div class="hint">Bot hanya bisa mengirim ke chat yang sudah pernah /start atau bot sudah jadi admin di group.</div>
+  </div>
+
+  <!-- PESAN -->
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:6px">✉️ Isi Pesan Otomatis</div>
+    <label>Pesan default (bisa diubah lewat chat: <code>/edit "teks"</code>)</label>
+    <textarea id="msg" placeholder="Halo, ini pesan otomatis dari bot.">Halo! Ini pesan otomatis dari bot.</textarea>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label>Jeda kirim (ms)</label>
+        <input id="delay" type="number" value="1500" min="300">
+      </div>
+      <div>
+        <label>Ulangi (loops)</label>
+        <input id="loops" type="number" value="1" min="1">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnSend">🚀 Mulai Kirim</button>
+      <button id="btnStopSend" class="ghost" disabled>⏹ Stop Kirim</button>
+    </div>
+    <div class="hint">Perintah chat: <code>/start</code> • <code>/pair +62</code> • <code>/verify KODE</code> • <code>/edit "teks"</code> • <code>/stop</code> • <code>/status</code></div>
+  </div>
+
+  <!-- STATUS -->
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:10px">📊 Status Real-time</div>
+    <div class="stats">
+      <div class="stat"><b id="sSent">0</b><span>Terkirim</span></div>
+      <div class="stat"><b id="sFail">0</b><span>Gagal</span></div>
+      <div class="stat"><b id="sTotal">0</b><span>Total Target</span></div>
+      <div class="stat"><b id="sLoop">0</b><span>Loop</span></div>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+    <label>Log</label>
+    <div class="log" id="log"></div>
+  </div>
 </div>
-</section>
-
-<section>
-<h3>Pesan promosi</h3>
-<textarea id="msg" rows="5" placeholder="Tulis pesan dan link"></textarea>
-<button id="save">Simpan pesan</button>
-<select id="mode">
-<option value="10">Mode aman — 10 detik</option>
-<option value="20">Mode santai — 20 detik</option>
-<option value="30">Mode lambat — 30 detik</option>
-</select>
-<button id="start" disabled>▶ Mulai kirim</button>
-<button id="stop" class="stop" disabled>■ Stop</button>
-</section>
-
-<section>
-<h3>Progres pengiriman</h3>
-<h1 id="percent">0%</h1>
-<div class="bar"><div id="fill"></div></div>
-<p id="count">0 / 0 penerima</p>
-<div class="stats">
-<div class="stat">Berhasil<b id="ok">0</b></div>
-<div class="stat">Gagal<b id="fail">0</b></div>
-<div class="stat">Sisa<b id="left">0</b></div>
-</div>
-</section>
-
-<section>
-<h3>Log aktivitas</h3>
-<div id="log"></div>
-</section>
-</main>
 
 <script>
-const $=id=>document.getElementById(id);
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(function(){
+  "use strict";
 
-let token="",admin="",connected=false,running=false,stop=false;
-let offset=0,bot="",done=0,ok=0,fail=0,total=0;
-let subs={},message="";
+  // ============ KONFIG ============
+  const API = "https://api.telegram.org/bot";
+  let token = localStorage.getItem("tg_token") || "";
+  let offset = 0;
+  let polling = false;
+  let pollAbort = null;
+  let sending = false;
+  let sendAbort = false;
 
-try{
- subs=JSON.parse(localStorage.getItem("subs")||"{}");
- message=localStorage.getItem("message")||"";
-}catch(e){}
+  // state
+  const state = {
+    pairs: JSON.parse(localStorage.getItem("tg_pairs") || "{}"),
+    // { "+62812...": { code:"123456", verified:true, chatId: 12345 } }
+    msg: localStorage.getItem("tg_msg") || "Halo! Ini pesan otomatis dari bot.",
+    stats: { sent:0, fail:0, total:0, loop:0 },
+    loopCurrent: 0
+  };
 
-$("msg").value=message;
+  // ============ UTIL ============
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function log(s){
- $("log").textContent=new Date().toLocaleTimeString()+" "+s+"\n"+$("log").textContent;
-}
+  function log(msg, type="info"){
+    const el = $("log");
+    const d = document.createElement("div");
+    d.className = type;
+    const t = new Date().toLocaleTimeString("id-ID",{hour12:false});
+    d.textContent = `[${t}] ${msg}`;
+    el.appendChild(d);
+    el.scrollTop = el.scrollHeight;
+    if(el.childNodes.length > 300) el.removeChild(el.firstChild);
+  }
 
-function stats(){
- let a=Object.values(subs);
- $("users").textContent=a.filter(x=>x==="private").length;
- $("groups").textContent=a.filter(x=>x!=="private").length;
- $("total").textContent=a.length;
-}
+  function save(){
+    localStorage.setItem("tg_token", token);
+    localStorage.setItem("tg_pairs", JSON.stringify(state.pairs));
+    localStorage.setItem("tg_msg", state.msg);
+  }
 
-function saveSubs(){
- localStorage.setItem("subs",JSON.stringify(subs));
- stats();
-}
+  function setDot(el, cls){ el.className = "dot " + (cls||""); }
 
-function progress(){
- let p=total?Math.round(done/total*100):0;
- $("percent").textContent=p+"%";
- $("fill").style.width=p+"%";
- $("count").textContent=done+" / "+total+" penerima";
- $("ok").textContent=ok;
- $("fail").textContent=fail;
- $("left").textContent=total-done;
-}
+  function updateStats(){
+    $("sSent").textContent = state.stats.sent;
+    $("sFail").textContent = state.stats.fail;
+    $("sTotal").textContent = state.stats.total;
+    $("sLoop").textContent = state.stats.loop;
+    const pct = state.stats.total ? Math.min(100, (state.stats.sent+state.stats.fail)/state.stats.total*100) : 0;
+    $("bar").style.width = pct + "%";
+  }
 
-async function api(method,data={}){
- let r=await fetch("https://api.telegram.org/bot"+token+"/"+method,{
- method:"POST",
- headers:{"Content-Type":"application/json"},
- body:JSON.stringify(data)
- });
- let j=await r.json();
- if(!j.ok){
- let e=new Error(j.description||"API error");
- e.code=j.error_code;
- e.wait=j.parameters?.retry_after;
- throw e;
- }
- return j.result;
-}
+  // ============ TELEGRAM API ============
+  async function tg(method, params={}, signal){
+    const url = API + token + "/" + method;
+    const res = await fetch(url, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(params),
+      signal
+    });
+    const data = await res.json().catch(()=>({ok:false,description:"Invalid JSON"}));
+    return data;
+  }
 
-async function reply(id,text){
- try{
- await api("sendMessage",{chat_id:id,text});
- }catch(e){log("Balasan gagal: "+e.message);}
-}
+  async function sendMessage(chatId, text){
+    return tg("sendMessage", { chat_id: chatId, text, parse_mode:"HTML" });
+  }
 
-async function groupAdmin(id,uid){
- try{
- let m=await api("getChatMember",{chat_id:id,user_id:uid});
- return ["administrator","creator"].includes(m.status);
- }catch(e){return false;}
-}
+  // ============ BOT COMMANDS ============
+  const menuText =
+`<b>🤖 Menu Bot Auto Sender</b>
 
-function saveMessage(text){
- message=text;
- $("msg").value=text;
- localStorage.setItem("message",text);
-}
+/start — tampilkan menu ini
+/pair +62xxxx — tautkan perangkat (bot kirim kode)
+/verify KODE — verifikasi kode pairing
+/edit "teks" — ubah isi pesan otomatis
+/status — lihat status real-time
+/stop — hentikan pengiriman otomatis
 
-const menu=`MENU BOT
-/start - Buka menu
-/langganan - Daftarkan grup
-/berhenti - Berhenti berlangganan
+Kirim /pair +62xxxx untuk mulai.`;
 
-Khusus admin:
-/atur pesan - Atur promosi
-/kirim - Mulai pengiriman
-/status - Lihat progres
-/stop - Hentikan pengiriman`;
+  async function handleCommand(msg){
+    const chatId = msg.chat.id;
+    const text = (msg.text || "").trim();
+    const parts = text.split(/\s+/);
+    const cmd = parts[0].toLowerCase().replace(/@\w+$/,"");
 
-async function handle(m){
- if(!m.text||!m.from||m.from.is_bot)return;
- let id=String(m.chat.id),uid=String(m.from.id);
- let group=m.chat.type!=="private";
- let text=m.text.trim();
- let first=text.split(/\s+/)[0];
- let [cmd,target]=first.toLowerCase().split("@");
- if(target&&target!==bot.toLowerCase())return;
- let arg=text.slice(first.length).trim();
+    // auto-register chat sebagai target potensial
+    if(!state.chats) state.chats = {};
 
- if(cmd==="/start"&&!group){
- subs[id]="private";
- saveSubs();
- await reply(id,"Langganan aktif. /berhenti untuk berhenti.\n\n"+
- (uid===admin?menu:"/status untuk melihat status."));
- return;
- }
+    switch(cmd){
+      case "/start":
+        await sendMessage(chatId, menuText);
+        log(`/start dari ${chatId}`, "info");
+        break;
 
- if(cmd==="/langganan"&&group){
- if(!await groupAdmin(id,uid))return;
- subs[id]=m.chat.type;
- saveSubs();
- await reply(id,"Grup berhasil berlangganan.");
- return;
- }
+      case "/pair": {
+        const phone = (parts[1] || "").trim();
+        if(!/^\+\d{8,15}$/.test(phone)){
+          await sendMessage(chatId, "❌ Format salah.\nContoh: <code>/pair +628123456789</code>");
+          break;
+        }
+        const code = String(Math.floor(100000 + Math.random()*900000));
+        state.pairs[phone] = { code, verified:false, chatId, at:Date.now() };
+        save();
+        await sendMessage(chatId,
+          `🔐 <b>Kode Verifikasi</b>\n\n<code>${code}</code>\n\nKirim kode ini dengan:\n<code>/verify ${code}</code>\n\nKode berlaku 5 menit.`);
+        log(`Pair ${phone} → kode ${code}`, "ok");
+        break;
+      }
 
- if(cmd==="/berhenti"){
- if(group&&!await groupAdmin(id,uid))return;
- delete subs[id];
- saveSubs();
- await reply(id,"Langganan dihentikan.");
- return;
- }
+      case "/verify": {
+        const code = (parts[1] || "").trim();
+        const entry = Object.entries(state.pairs).find(([p,v]) => v.code === code && v.chatId === chatId);
+        if(!entry){
+          await sendMessage(chatId, "❌ Kode tidak ditemukan untuk chat ini.");
+          break;
+        }
+        const [phone, v] = entry;
+        if(Date.now() - v.at > 5*60*1000){
+          await sendMessage(chatId, "⏱ Kode kadaluarsa. Kirim /pair lagi.");
+          break;
+        }
+        v.verified = true;
+        save();
+        await sendMessage(chatId,
+          `✅ <b>Perangkat tertaut!</b>\nNomor: <code>${phone}</code>\n\nSekarang Anda akan menerima pesan otomatis.`);
+        log(`Verified ${phone}`, "ok");
+        break;
+      }
 
- if(uid!==admin||group)return;
+      case "/edit": {
+        const m = text.match(/^\/edit\s+([\s\S]+)$/i);
+        if(!m){ await sendMessage(chatId, "❌ Format: <code>/edit \"teks baru\"</code>"); break; }
+        let newText = m[1].trim();
+        if((newText.startsWith('"') && newText.endsWith('"')) ||
+           (newText.startsWith("'") && newText.endsWith("'"))){
+          newText = newText.slice(1,-1);
+        }
+        if(!newText){ await sendMessage(chatId, "❌ Teks kosong."); break; }
+        state.msg = newText;
+        $("msg").value = newText;
+        save();
+        await sendMessage(chatId, `✅ Pesan diubah:\n<pre>${escapeHtml(newText)}</pre>`);
+        log(`/edit → teks baru`, "ok");
+        break;
+      }
 
- if(cmd==="/menu"){
- await reply(id,menu);
- }else if(cmd==="/atur"){
- if(!arg){await reply(id,"Contoh: /atur Halo semuanya!");return;}
- saveMessage(arg);
- await reply(id,"Pesan berhasil disimpan.");
- }else if(cmd==="/status"){
- await reply(id,`Pengguna: ${$("users").textContent}
-Grup: ${$("groups").textContent}
-Progres: ${done}/${total}
-Berhasil: ${ok}
-Gagal: ${fail}`);
- }else if(cmd==="/kirim"){
- if(running){await reply(id,"Pengiriman sedang berjalan.");return;}
- if(!message){await reply(id,"Atur pesan dulu.");return;}
- sendAll();
- }else if(cmd==="/stop"){
- stop=true;
- await reply(id,"Permintaan stop diterima.");
- }
-}
+      case "/status": {
+        await sendMessage(chatId,
+          `📊 <b>Status</b>\n\nTerkirim: <b>${state.stats.sent}</b>\nGagal: <b>${state.stats.fail}</b>\nTotal target: <b>${state.stats.total}</b>\nLoop: <b>${state.stats.loop}</b>\nSedang mengirim: <b>${sending ? "Ya" : "Tidak"}</b>`);
+        break;
+      }
 
-async function poll(){
- while(connected){
- try{
- let updates=await api("getUpdates",{
- offset,timeout:15,allowed_updates:["message"]
- });
- for(let u of updates){
- offset=u.update_id+1;
- if(u.message)await handle(u.message);
- }
- }catch(e){
- log("Polling: "+e.message);
- if(e.code===409){
- connected=false;
- stop=true;
- $("status").textContent="Konflik dengan bot lain";
- $("connect").disabled=false;
- $("start").disabled=true;
- break;
- }
- await sleep((e.wait||5)*1000);
- }
- await sleep(300);
- }
-}
+      case "/stop": {
+        sendAbort = true;
+        await sendMessage(chatId, "⏹ Pengiriman dihentikan.");
+        log("/stop dari " + chatId, "warn");
+        break;
+      }
 
-$("connect").onclick=async()=>{
- if(connected)return;
- token=$("token").value.trim();
- admin=$("admin").value.trim();
- if(!token||!/^\d+$/.test(admin)){
- log("Isi token dan ID admin.");return;
- }
- try{
- let me=await api("getMe");
- let wh=await api("getWebhookInfo");
- if(wh.url){log("Webhook masih aktif. Gunakan bot baru.");return;}
- bot=me.username;
- connected=true;
- $("status").textContent="● Terhubung @"+bot;
- $("connect").disabled=true;
- $("token").disabled=true;
- $("admin").disabled=true;
- $("start").disabled=false;
- log("Bot terhubung.");
- poll();
- }catch(e){log("Gagal: "+e.message);}
-};
+      default:
+        // bukan command → abaikan atau balas
+        if(text.startsWith("/")){
+          await sendMessage(chatId, "❓ Perintah tidak dikenal. Kirim /start.");
+        }
+    }
+  }
 
-$("save").onclick=()=>{
- saveMessage($("msg").value.trim());
- log("Pesan disimpan.");
-};
+  function escapeHtml(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
 
-async function wait(ms){
- let end=Date.now()+ms;
- while(Date.now()<end&&!stop&&connected){
- await sleep(Math.min(500,end-Date.now()));
- }
-}
+  // ============ POLLING ============
+  async function pollLoop(){
+    polling = true;
+    while(polling){
+      try{
+        const data = await tg("getUpdates", {
+          offset: offset,
+          timeout: 25,
+          allowed_updates: ["message"]
+        }, pollAbort ? pollAbort.signal : undefined);
 
-async function sendAll(){
- if(!connected||running)return;
- if(!message){log("Simpan pesan dulu.");return;}
- let ids=Object.keys(subs);
- if(!ids.length){log("Belum ada pelanggan.");return;}
+        if(!data.ok){
+          if(data.error_code === 409){
+            log("⚠️ 409 Conflict — bot lain sedang polling dengan token sama.", "warn");
+            await sleep(5000);
+            continue;
+          }
+          if(data.error_code === 401){
+            log("❌ Token tidak valid.", "err");
+            stopBot();
+            return;
+          }
+          log("getUpdates error: " + data.description, "err");
+          await sleep(3000);
+          continue;
+        }
 
- let text=message;
- let delay=Number($("mode").value)*1000;
- running=true;stop=false;
- done=ok=fail=0;total=ids.length;
- $("start").disabled=true;
- $("stop").disabled=false;
- progress();
+        for(const upd of data.result){
+          offset = upd.update_id + 1;
+          if(upd.message){
+            try{ await handleCommand(upd.message); }
+            catch(e){ log("handler error: " + e.message, "err"); }
+          }
+        }
+      }catch(e){
+        if(e.name === "AbortError") break;
+        log("poll error: " + e.message, "err");
+        await sleep(3000);
+      }
+    }
+  }
 
- for(let id of ids){
- if(stop||!connected)break;
- if(!subs[id]){done++;fail++;progress();continue;}
+  // ============ START / STOP BOT ============
+  async function startBot(){
+    token = $("token").value.trim();
+    if(!token || !/^\d+:[\w-]+$/.test(token)){
+      log("❌ Token tidak valid. Format: 123456:ABC-DEF...", "err");
+      return;
+    }
+    save();
+    log("Memeriksa token...", "info");
+    const me = await tg("getMe");
+    if(!me.ok){
+      log("❌ getMe gagal: " + me.description, "err");
+      setDot($("dotBot"), "err");
+      $("botStatus").textContent = "Token tidak valid";
+      return;
+    }
+    setDot($("dotBot"), "on");
+    $("botStatus").textContent = `Aktif sebagai @${me.result.username}`;
+    $("btnStart").disabled = true;
+    $("btnStop").disabled = false;
+    log(`Bot aktif: @${me.result.username}`, "ok");
 
- let sent=false;
- while(!stop&&connected){
- try{
- await api("sendMessage",{chat_id:id,text});
- sent=true;break;
- }catch(e){
- if(e.code===429&&e.wait){
- log("Menunggu batas Telegram: "+e.wait+" detik");
- await wait((e.wait+1)*1000);
- }else{
- log("Gagal: "+e.message);
- break;
- }
- }
- }
- if(stop&&!sent)break;
- done++;
- if(sent)ok++;else fail++;
- progress();
- log(done+"/"+total+" "+(sent?"Berhasil":"Gagal"));
- if(done<total)await wait(delay);
- }
+    pollAbort = new AbortController();
+    pollLoop();
+  }
 
- running=false;
- $("start").disabled=!connected;
- $("stop").disabled=true;
- log(stop?"Pengiriman dihentikan.":"Pengiriman selesai.");
- await reply(admin,`Hasil:
-Berhasil: ${ok}
-Gagal: ${fail}
-Sisa: ${total-done}`);
-}
+  function stopBot(){
+    polling = false;
+    if(pollAbort) pollAbort.abort();
+    setDot($("dotBot"), "");
+    $("botStatus").textContent = "Bot dimatikan";
+    $("btnStart").disabled = false;
+    $("btnStop").disabled = true;
+    log("Bot dimatikan.", "warn");
+  }
 
-$("start").onclick=sendAll;
-$("stop").onclick=()=>{stop=true;log("Menghentikan...");};
-stats();progress();
+  // ============ SENDER ============
+  async function startSend(){
+    if(sending) return;
+    const rawTargets = $("targets").value.split(",").map(s=>s.trim()).filter(Boolean);
+    if(rawTargets.length === 0){
+      log("❌ Isi daftar chat tujuan dulu.", "err");
+      return;
+    }
+    const text = $("msg").value.trim();
+    if(!text){ log("❌ Pesan kosong.", "err"); return; }
+
+    const delay = Math.max(300, parseInt($("delay").value) || 1500);
+    const loops = Math.max(1, parseInt($("loops").value) || 1);
+
+    sending = true;
+    sendAbort = false;
+    state.stats = { sent:0, fail:0, total: rawTargets.length * loops, loop:0 };
+    updateStats();
+    $("btnSend").disabled = true;
+    $("btnStopSend").disabled = false;
+
+    log(`🚀 Mulai kirim ke ${rawTargets.length} target × ${loops} loop`, "info");
+
+    for(let l=1; l<=loops && !sendAbort; l++){
+      state.stats.loop = l;
+      updateStats();
+      for(const t of rawTargets){
+        if(sendAbort) break;
+        try{
+          const res = await sendMessage(t, text);
+          if(res.ok){
+            state.stats.sent++;
+            log(`✅ Terkirim → ${t}`, "ok");
+          }else{
+            state.stats.fail++;
+            log(`❌ Gagal → ${t}: ${res.description}`, "err");
+          }
+        }catch(e){
+          state.stats.fail++;
+          log(`❌ Error → ${t}: ${e.message}`, "err");
+        }
+        updateStats();
+        if(!sendAbort) await sleep(delay);
+      }
+    }
+
+    sending = false;
+    $("btnSend").disabled = false;
+    $("btnStopSend").disabled = true;
+    log(sendAbort ? "⏹ Pengiriman dihentikan." : "✔ Selesai.", sendAbort ? "warn" : "ok");
+  }
+
+  // ============ EVENTS ============
+  $("btnStart").onclick = startBot;
+  $("btnStop").onclick = stopBot;
+  $("btnSend").onclick = startSend;
+  $("btnStopSend").onclick = () => { sendAbort = true; log("Menghentikan...", "warn"); };
+
+  $("btnVerify").onclick = async () => {
+    const code = $("pairCode").value.trim();
+    if(!code) return;
+    const entry = Object.entries(state.pairs).find(([p,v]) => v.code === code);
+    if(!entry){ log("❌ Kode tidak ditemukan.", "err"); return; }
+    entry[1].verified = true;
+    save();
+    log(`✅ Kode ${code} terverifikasi untuk ${entry[0]}`, "ok");
+    // jika bot aktif, kirim notifikasi
+    if(polling && entry[1].chatId){
+      try{ await sendMessage(entry[1].chatId, "✅ Perangkat berhasil diverifikasi via web."); }catch(e){}
+    }
+  };
+
+  // ============ INIT ============
+  function init(){
+    $("token").value = token;
+    $("msg").value = state.msg;
+    updateStats();
+    log("Siap. Masukkan token bot lalu klik 'Aktifkan Bot'.", "info");
+    if(location.hostname.includes("github.io")){
+      $("envBadge").textContent = "GitHub Pages";
+    }
+  }
+  init();
+})();
 </script>
 </body>
 </html>
